@@ -10,8 +10,15 @@ def run_viewer(grid: WorldGrid) -> None:
     pygame.init()
     try:
         width, depth, height = grid.size
-        tile = max(1, min(32, 960 // width, 680 // depth))
-        screen = pygame.display.set_mode((max(400, width * tile), depth * tile + 48))
+        desktop_width, desktop_height = pygame.display.get_desktop_sizes()[0]
+        margin, footer_height = 48, 48
+        available_width = desktop_width - margin
+        available_height = desktop_height - margin - footer_height
+        tile = max(1, min(32, available_width // width, available_height // depth))
+        screen = pygame.display.set_mode((
+            max(min(400, available_width), width * tile),
+            depth * tile + footer_height,
+        ))
         pygame.display.set_caption("Wua-Cha-cha | Voxel slice inspector")
         font = pygame.font.Font(None, 22)
         clock = pygame.time.Clock()
