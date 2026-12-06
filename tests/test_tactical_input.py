@@ -5,7 +5,7 @@ import numpy as np
 import pygame
 
 from wua_chacha.rendering import tactical
-from wua_chacha.rendering.camera import Pilot, View, build_camera
+from wua_chacha.rendering.camera import Pilot, View, build_camera, pick_floor
 from wua_chacha.tactics.units import Action, Unit
 from wua_chacha.tactics.wego import Battle
 from wua_chacha.world.grid import WorldGrid
@@ -61,3 +61,20 @@ def test_aim_after_wall_blocked_dodge_uses_reachable_anchor(monkeypatch):
 
     assert unit.plan[-1].action == Action.SHOOT
     assert unit.plan[-1].facing == (0, 1)
+
+
+def test_isometric_click_on_ally_head_selects_before_floor_picking(monkeypatch):
+    grid = _arena()
+    leader = Unit("a", 0, (2, 3, 1))
+    ally = Unit("b", 0, (5, 3, 1))
+    battle = Battle(grid, [leader, ally])
+    camera = _camera(grid, leader, View.ISOMETRIC)
+    head = np.array((*ally.center, 1.05)) + camera.up * 0.78
+    pixel = _pixel(camera, head)
+    floor = pick_floor(camera, pixel, VIEWPORT, 1)
+    assert floor is not None and grid.occupant_at(floor) is None
+
+    _input(monkeypatch, battle, _key(pygame.K_2), _click(pixel), _key(pygame.K_p))
+
+    assert not leader.plan
+    assert [order.action for order in ally.plan] == [Action.PARRY]

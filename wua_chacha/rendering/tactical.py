@@ -103,6 +103,34 @@ def _figure(geo: Geometry, camera: Camera, unit: Unit, selected: bool, blend: fl
         geo.disc(tuple(feet + camera.up * 0.93), 0.09, AMBER, right, camera.up, segments=4)
 
 
+def _pick_ally(camera: Camera, allies: list[Unit], pixel: tuple[int, int], viewport: tuple[int, int]) -> Unit | None:
+    x, y = pixel
+    width, height = viewport
+    if not (0 <= x < width and 0 <= y < height):
+        return None
+    point = np.array((2 * (x + 0.5) / width - 1, 1 - 2 * (y + 0.5) / height))
+    picked, nearest = None, np.inf
+    for ally in allies:
+        geo = Geometry()
+        _figure(geo, camera, ally, False, 1.0)
+        vertices = np.asarray(geo.vertices)[:, :3]
+        clip = np.column_stack((vertices, np.ones(len(vertices)))) @ camera.transform.T
+        a, b, c = (clip[:, :3] / clip[:, 3:]).reshape(-1, 3, 3).transpose(1, 0, 2)
+        ab, ac = (b - a)[:, :2], (c - a)[:, :2]
+        ap = point - a[:, :2]
+        det = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
+        valid = np.abs(det) > 1e-12
+        denominator = np.where(valid, det, 1)
+        u = (ap[:, 0] * ac[:, 1] - ap[:, 1] * ac[:, 0]) / denominator
+        v = (ab[:, 0] * ap[:, 1] - ab[:, 1] * ap[:, 0]) / denominator
+        hits = valid & (u >= 0) & (v >= 0) & (u + v <= 1)
+        depths = a[:, 2] + u * (b[:, 2] - a[:, 2]) + v * (c[:, 2] - a[:, 2])
+        depth = np.min(depths[hits], initial=np.inf)
+        if depth < nearest:
+            picked, nearest = ally, depth
+    return picked
+
+
 def _geometry(
     battle: Battle, physics: Physics, camera: Camera, mode: View, active: Unit | None,
     events: list[Event], alpha: float,
@@ -223,7 +251,14 @@ def run_tactics(grid: WorldGrid, ctx) -> None:
                             notice = f"{action.value.title()} queued." if accepted else "Not enough timeline slots."
                 elif (event.type == pygame.MOUSEBUTTONDOWN and mode in (View.TOP_DOWN, View.ISOMETRIC)
                       and active and battle.phase == Phase.PLAN):
-                    point = pick_floor(camera_for_mode(), event.pos, viewport, z)
+                    camera = camera_for_mode()
+                    if event.button == 1:
+                        ally = _pick_ally(camera, allies, event.pos, viewport)
+                        if ally is not None:
+                            selected = allies.index(ally)
+                            active = ally
+                            continue
+                    point = pick_floor(camera, event.pos, viewport, z)
                     if point is None or not grid.in_bounds(point):
                         continue
                     if event.button == 3:
