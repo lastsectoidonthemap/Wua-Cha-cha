@@ -1,1 +1,1 @@
-"""Step 4 placeholder: units, navigation, vision, and WEGO simulation."""
+"""Headless units, perception, navigation and fixed-tick WEGO."""
