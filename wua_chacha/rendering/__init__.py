@@ -1,1 +1,1 @@
-"""Step 3 placeholder: shared-state ModernGL cameras and billboards."""
+"""ModernGL cameras, chunked voxel meshes, and polygon billboards."""

@@ -1,7 +1,7 @@
 # Wua-Cha-cha
 
-A tactical roguelike prototype. Steps 1–2 deliver the project scaffold, a
-destructible voxel world, and seeded procedural generation. This is a runnable
+A tactical roguelike prototype. Steps 1–3 deliver a destructible voxel world,
+seeded procedural generation, and four live camera views. This is a runnable
 world sandbox, not yet a playable tactical game.
 
 ## Run
@@ -14,6 +14,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m wua_chacha --seed 42 --storeys 2
 python -m wua_chacha --collapse-demo
+python -m wua_chacha --render --seed 42
 python -m pytest
 ```
 
@@ -22,12 +23,20 @@ required. `--collapse-demo` removes the footing of a freestanding platform and
 prints the resulting debris count and cleared floor. For all options, run
 `python -m wua_chacha --help`.
 
-For a windowed debug view, run `python -m wua_chacha --viewer`. Use **Up/Down**
+The ModernGL renderer requires a desktop display and OpenGL 3.3 or newer.
+Use **1** for tactical top-down, **2** for isometric, **3** for over-the-shoulder,
+and **4** for first-person. **W/A/S/D** step and strafe; **Q/E** turn 90°.
+**Page Up/Down** selects a storey for the cutaway and respawns the placeholder
+units there. Left-click in top-down to deal 50 damage to the visible voxel.
+**Esc** closes the window. Switching cameras preserves the units' positions
+and the world, including damage. To see a collapse, use `--render --collapse-demo`
+and click the exposed support three times in top-down view.
+
+For a separate pygame slice inspector, run `python -m wua_chacha --viewer`. Use **Up/Down**
 to change voxel slices, left-click a voxel to deal 50 damage, and press **Esc**
 to quit. To try a visible collapse, run
 `python -m wua_chacha --viewer --collapse-demo`, go down to z=0, and click the
-orange support three times. Go up to z=2 to inspect the cleared slab. This is a
-pygame slice inspector; it does not implement the Step 3 multi-camera renderer.
+orange support three times. Go up to z=2 to inspect the cleared slab.
 CairoSVG requires the system Cairo runtime (for example, `libcairo2` on Ubuntu);
 no OpenGL context or Cairo runtime is needed for the headless demos themselves.
 
@@ -42,6 +51,7 @@ no OpenGL context or Cairo runtime is needed for the headless demos themselves.
 │   ├── test_cli.py
 │   ├── test_generation.py
 │   ├── test_grid.py
+│   ├── test_rendering.py
 │   └── test_viewer.py
 └── wua_chacha/
     ├── __init__.py
@@ -54,7 +64,17 @@ no OpenGL context or Cairo runtime is needed for the headless demos themselves.
     │   ├── grid.py
     │   └── materials.py
     ├── rendering/
-    │   └── __init__.py      # Step 3: ModernGL cameras and billboards
+    │   ├── __init__.py
+    │   ├── app.py           # SDL window and keyboard/mouse input
+    │   ├── billboard.py     # Camera-facing procedural sprites
+    │   ├── camera.py        # View/projection transforms and voxel picking
+    │   ├── mesh.py          # Exposed faces and dirty-chunk tracking
+    │   ├── scene.py         # GPU buffers and drawing
+    │   └── shaders/
+    │       ├── billboard.frag
+    │       ├── billboard.vert
+    │       ├── voxel.frag
+    │       └── voxel.vert
     ├── tactics/
     │   └── __init__.py      # Step 4: vision, pathfinding, WEGO and combat
     └── animation/

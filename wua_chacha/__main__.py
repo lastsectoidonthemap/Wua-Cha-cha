@@ -13,11 +13,13 @@ def main() -> None:
     parser.add_argument("--depth", type=int, default=26, help="map depth (at least 20)")
     parser.add_argument("--storeys", type=int, default=2, help="number of generated storeys")
     parser.add_argument("--collapse-demo", action="store_true", help="use a single-support test structure")
-    parser.add_argument("--viewer", action="store_true", help="open the pygame slice inspector")
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument("--viewer", action="store_true", help="open the pygame slice inspector")
+    window.add_argument("--render", action="store_true", help="open the four-camera ModernGL renderer")
     args = parser.parse_args()
 
     if args.collapse_demo:
-        if not args.viewer:
+        if not (args.viewer or args.render):
             print_collapse_demo()
             return
         grid, _ = collapse_scenario()
@@ -27,7 +29,11 @@ def main() -> None:
         except ValueError as exc:
             parser.error(str(exc))
 
-    if args.viewer:
+    if args.render:
+        from .rendering.app import run_renderer
+
+        run_renderer(grid)
+    elif args.viewer:
         from .viewer import run_viewer
 
         run_viewer(grid)
