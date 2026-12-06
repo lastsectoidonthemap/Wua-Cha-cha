@@ -135,3 +135,19 @@ def test_visibility_union_does_not_include_unseen_enemy():
     a.facing = (-1, 0)
     np.testing.assert_array_equal(battle.visibility(1), vision(grid, a))
     assert seen(b, battle.visibility(1))
+
+
+def test_waypoint_starts_from_last_affordable_dodge():
+    grid = arena()
+    unit = Unit("a", 0, (2, 2, 1), stamina=3)
+    battle = Battle(grid, [unit])
+    for _ in range(2):
+        battle.add(unit.name, Order(Action.DODGE, direction=(1, 0)))
+    goal = (6, 2, 1)
+    assert battle.waypoint(unit.name, goal, (1, 0), Stance.READY)
+
+    battle.start(enemy_ai=False)
+    for _ in range(len(unit.plan)):
+        battle.step()
+    assert unit.cell == goal
+    assert unit.stamina == 0

@@ -1,6 +1,7 @@
 """Two-phase WEGO with a movement barrier and simultaneous damage resolution."""
 
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
 
@@ -66,20 +67,32 @@ class Battle:
         unit = self.units[name]
         if self.phase != Phase.PLAN or not unit.alive:
             return False
-        start = unit.cell
-        for order in unit.plan:
-            if order.action == Action.MOVE and order.destination is not None:
-                start = order.destination
-            elif order.action == Action.DODGE and order.direction is not None:
-                dx, dy = order.direction
-                candidate = start[0] + dx, start[1] + dy, start[2]
-                if self.grid.can_place(Occupant(candidate, unit.size), ignore=name):
-                    start = candidate
-        path = find_path(self.grid, unit, start, destination)
+        path = find_path(self.grid, unit, self.planned_anchor(unit), destination)
         if not path or len(unit.plan) + len(path) > self.turn_ticks:
             return False
         unit.plan.extend(Order(Action.MOVE, cell, facing, stance) for cell in path)
         return True
+
+    def planned_cells(self, unit: Unit) -> Iterator[Coord]:
+        """Predict anchors against current occupancy, before other units act."""
+        cell, facing, stamina = unit.cell, unit.facing, unit.stamina
+        for order in unit.plan:
+            facing = order.facing or facing
+            if order.action == Action.MOVE and order.destination is not None:
+                cell = order.destination
+            elif order.action == Action.DODGE and stamina >= combat.DODGE_COST:
+                stamina -= combat.DODGE_COST
+                dx, dy = order.direction or facing
+                candidate = cell[0] + dx, cell[1] + dy, cell[2]
+                if self.grid.can_place(Occupant(candidate, unit.size), ignore=unit.name):
+                    cell = candidate
+            yield cell
+
+    def planned_anchor(self, unit: Unit) -> Coord:
+        cell = unit.cell
+        for cell in self.planned_cells(unit):
+            pass
+        return cell
 
     def start(self, *, enemy_ai: bool = True) -> None:
         if self.phase != Phase.PLAN:
