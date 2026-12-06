@@ -151,3 +151,20 @@ def test_waypoint_starts_from_last_affordable_dodge():
         battle.step()
     assert unit.cell == goal
     assert unit.stamina == 0
+
+
+def test_bulwark_routes_to_offset_attack_position_when_aligned_anchors_are_blocked():
+    grid = arena()
+    for wall in ((4, 3, 1), (8, 3, 1), (7, 2, 1), (7, 4, 1)):
+        grid.set_voxel(wall, Material.WALL)
+    player = Unit("player", 0, (6, 3, 1), hp=100)
+    bulwark = Unit("bulwark", 1, (2, 4, 1), (2, 2, 1))
+    battle = Battle(grid, [player, bulwark])
+    assert find_path(grid, bulwark, bulwark.cell, (4, 4, 1)) == [(3, 4, 1), (4, 4, 1)]
+    assert seen(player, vision(grid, bulwark))
+
+    battle.start()
+    assert [order.destination for order in bulwark.plan if order.action == Action.MOVE] == [(3, 4, 1), (4, 4, 1)]
+    for _ in range(5):
+        battle.step()
+    assert player.hp == 62

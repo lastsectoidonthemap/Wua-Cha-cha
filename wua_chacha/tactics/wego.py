@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 import numpy as np
@@ -117,11 +117,19 @@ class Battle:
         heading = combat.direction(tx - ex, ty - ey)
         if not combat.in_arc(enemy, target, heading):
             options = []
-            for x, y, z in target.volume.cells():
-                for dx, dy in CARDINAL:
-                    gx = x + dx - (enemy.size[0] - 1 if dx < 0 else 0)
-                    gy = y + dy - (enemy.size[1] - 1 if dy < 0 else 0)
-                    path = find_path(self.grid, enemy, enemy.cell, (gx, gy, z))
+            x, y, z = target.cell
+            width, depth, _ = target.size
+            enemy_width, enemy_depth, _ = enemy.size
+            for gx in range(x - enemy_width, x + width + 1):
+                for gy in range(y - enemy_depth, y + depth + 1):
+                    anchor = gx, gy, z
+                    if not self.grid.can_place(Occupant(anchor, enemy.size), ignore=enemy.name):
+                        continue
+                    candidate = replace(enemy, cell=anchor)
+                    cx, cy = candidate.center
+                    if not combat.in_arc(candidate, target, combat.direction(tx - cx, ty - cy)):
+                        continue
+                    path = find_path(self.grid, enemy, enemy.cell, anchor)
                     if path:
                         options.append(path)
             if options:
