@@ -41,3 +41,24 @@ def test_viewer_fits_small_desktop_and_maps_clicks_to_scaled_tiles(monkeypatch):
     monkeypatch.setattr(pygame.event, "get", click_map_edge)
     run_viewer(grid)
     assert grid.hp_at(edge) == hp_before - 50
+
+
+def test_viewer_uses_first_click_position_without_prior_motion(monkeypatch):
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    grid = WorldGrid(90, 64, 2)
+    corner, center = (0, 0, 1), (45, 32, 1)
+    for cell in (corner, center):
+        grid.set_voxel(cell, Material.WALL)
+
+    def center_of_window():
+        return tuple(dimension // 2 for dimension in pygame.display.get_window_size())
+
+    monkeypatch.setattr(pygame.mouse, "get_pos", center_of_window)
+    monkeypatch.setattr(pygame.event, "get", lambda: [
+        pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(2, 2)),
+        pygame.event.Event(pygame.QUIT),
+    ])
+    run_viewer(grid)
+    assert grid.hp_at(corner) == 50
+    assert grid.hp_at(center) == 100
