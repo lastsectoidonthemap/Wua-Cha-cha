@@ -46,15 +46,21 @@ def faces(unit: Unit, other: Unit) -> bool:
     return (bx - ax) * unit.facing[0] + (by - ay) * unit.facing[1] > 0
 
 
-def in_arc(attacker: Unit, target: Unit, facing: Heading | None = None) -> bool:
-    """Check an 100° forward arc against every tile of both bodies."""
+def in_arc(grid: WorldGrid, attacker: Unit, target: Unit, facing: Heading | None = None) -> bool:
+    """Check the forward arc for a clear melee contact between any two body tiles."""
     fx, fy = facing or attacker.facing
     for ax, ay, az in attacker.volume.cells():
         for bx, by, bz in target.volume.cells():
             dx, dy = bx - ax, by - ay
             distance = hypot(dx, dy)
-            if az == bz and 0 < distance <= 1.5 and dx * fx + dy * fy >= 0.64 * distance:
-                return True
+            if az != bz or not 0 < distance <= 1.5 or dx * fx + dy * fy < 0.64 * distance:
+                continue
+            if dx and dy and (
+                grid.material_at((bx, ay, az)) != Material.AIR
+                or grid.material_at((ax, by, az)) != Material.AIR
+            ):
+                continue
+            return True
     return False
 
 

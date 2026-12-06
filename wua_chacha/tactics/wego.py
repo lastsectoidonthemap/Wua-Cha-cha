@@ -115,7 +115,7 @@ class Battle:
         target = min(candidates, key=lambda unit: abs(ex - unit.center[0]) + abs(ey - unit.center[1]))
         tx, ty = target.center
         heading = combat.direction(tx - ex, ty - ey)
-        if not combat.in_arc(enemy, target, heading):
+        if not combat.in_arc(self.grid, enemy, target, heading):
             options = []
             x, y, z = target.cell
             width, depth, _ = target.size
@@ -127,7 +127,7 @@ class Battle:
                         continue
                     candidate = replace(enemy, cell=anchor)
                     cx, cy = candidate.center
-                    if not combat.in_arc(candidate, target, combat.direction(tx - cx, ty - cy)):
+                    if not combat.in_arc(self.grid, candidate, target, combat.direction(tx - cx, ty - cy)):
                         continue
                     path = find_path(self.grid, enemy, enemy.cell, anchor)
                     if path:
@@ -213,7 +213,7 @@ class Battle:
             facing = self._swing_heading[attacker.name]
             for target in living:
                 if (target.team == attacker.team or target.name in self._hit[attacker.name]
-                        or not combat.in_arc(attacker, target, facing)):
+                        or not combat.in_arc(self.grid, attacker, target, facing)):
                     continue
                 if target.dodge:
                     events.append(Event("evade", attacker.name, target.name))

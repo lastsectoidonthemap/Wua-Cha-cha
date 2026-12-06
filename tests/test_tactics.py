@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from wua_chacha.tactics.combat import Frame, in_arc, swing_frame
 from wua_chacha.tactics.navigation import find_path
@@ -77,7 +78,7 @@ def test_windup_active_recovery_and_double_ko_resolve_simultaneously():
     battle = Battle(grid, [a, b])
     for unit in (a, b):
         battle.add(unit.name, Order(Action.MELEE))
-    assert in_arc(a, b) and not in_arc(a, b, (-1, 0))
+    assert in_arc(grid, a, b) and not in_arc(grid, a, b, (-1, 0))
     battle.start(enemy_ai=False)
     battle.step()
     battle.step()
@@ -168,3 +169,22 @@ def test_bulwark_routes_to_offset_attack_position_when_aligned_anchors_are_block
     for _ in range(5):
         battle.step()
     assert player.hp == 62
+
+
+@pytest.mark.parametrize(("blockers", "expected_hp"), [
+    ((), 22),
+    (((3, 2, 1),), 60),
+    (((3, 2, 1), (2, 3, 1)), 60),
+])
+def test_melee_cannot_pass_through_a_solid_diagonal_corner(blockers, expected_hp):
+    grid = arena()
+    for wall in blockers:
+        grid.set_voxel(wall, Material.WALL)
+    attacker = Unit("a", 0, (2, 2, 1))
+    target = Unit("b", 1, (3, 3, 1))
+    battle = Battle(grid, [attacker, target])
+    battle.add(attacker.name, Order(Action.MELEE))
+    battle.start(enemy_ai=False)
+    for _ in range(4):
+        battle.step()
+    assert target.hp == expected_hp, blockers
