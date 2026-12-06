@@ -1,14 +1,13 @@
 """pygame window and controls for the ModernGL world browser."""
 
-from ctypes.util import find_library
 from math import atan2, pi
-import sys
 
 import moderngl
 import pygame
 
 from ..world.grid import Coord, Occupant, WorldGrid
 from .camera import Pilot, View, build_camera, pick_top_down
+from .context import create_window_context
 from .scene import Scene
 
 _CARDINAL = ((1, 0), (0, 1), (-1, 0), (0, -1))
@@ -119,9 +118,7 @@ def run_renderer(grid: WorldGrid) -> None:
         desktop_width, desktop_height = pygame.display.get_desktop_sizes()[0]
         size = min(1200, desktop_width - 64), min(800, desktop_height - 96)
         pygame.display.set_mode(size, pygame.OPENGL | pygame.DOUBLEBUF)
-        # glcontext detects the existing SDL context using the runtime GL soname on Linux.
-        settings = {"libgl": find_library("GL")} if sys.platform.startswith("linux") else {}
-        ctx = moderngl.create_context(require=330, **settings)
+        ctx = create_window_context(pygame.display.get_driver())
         try:
             pygame.key.set_repeat(220, 100)
             _loop(grid, ctx)
