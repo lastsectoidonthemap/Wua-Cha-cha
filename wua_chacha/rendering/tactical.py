@@ -13,7 +13,7 @@ from ..tactics.scenario import skirmish
 from ..tactics.units import CARDINAL, Action, Order, Stance, Unit
 from ..tactics.vision import FOCUSED, seen
 from ..tactics.wego import Battle, Event, Phase, TICK_SECONDS
-from ..world.grid import Coord, WorldGrid
+from ..world.grid import WorldGrid
 from ..world.materials import Material
 from .camera import Camera, Pilot, View, build_camera, pick_floor
 from .overlay import Geometry, HUD_HEIGHT, Overlay
@@ -26,16 +26,6 @@ _VIEWS = dict(zip((pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4), View))
 _ORDERS = {pygame.K_m: Action.MELEE, pygame.K_p: Action.PARRY, pygame.K_r: Action.SHOOT, pygame.K_PERIOD: Action.WAIT}
 _DODGES = dict(zip((pygame.K_l, pygame.K_k, pygame.K_j, pygame.K_i), CARDINAL))
 _LABELS = {Action.MOVE: "W", Action.DODGE: "D", Action.MELEE: "M", Action.PARRY: "P", Action.SHOOT: "R", Action.WAIT: "·"}
-
-
-def _anchor(unit: Unit) -> Coord:
-    cell = unit.cell
-    for order in unit.plan:
-        if order.destination is not None and order.action == Action.MOVE:
-            cell = order.destination
-        elif order.action == Action.DODGE and order.direction is not None:
-            cell = cell[0] + order.direction[0], cell[1] + order.direction[1], cell[2]
-    return cell
 
 
 def _draft(unit: Unit):
@@ -63,20 +53,22 @@ def _action(battle: Battle, unit: Unit, action: Action, dodge=None) -> bool:
     return True
 
 
-def _draw_plan(geo: Geometry, unit: Unit, active: bool) -> None:
+def _draw_plan(geo: Geometry, battle: Battle, unit: Unit, active: bool) -> None:
     current = unit.center
     z = unit.cell[2] + 0.045
     color = AMBER if active else CYAN
-    for order in unit.plan:
+    for order, (px, py, _) in zip(unit.plan, battle.planned_cells(unit)):
+        dest = px + unit.size[0] / 2, py + unit.size[1] / 2
         if order.action == Action.MOVE and order.destination is not None:
-            px, py, _ = order.destination
-            dest = px + unit.size[0] / 2, py + unit.size[1] / 2
             geo.line(current, dest, z, 0.055, color)
             current = dest
             geo.disc((*current, z), 0.10, color)
-        elif order.action == Action.DODGE and order.direction is not None:
-            dest = current[0] + order.direction[0], current[1] + order.direction[1]
-            geo.line(current, dest, z, 0.09, (0.73, 0.60, 1, 1))
+        elif order.action == Action.DODGE:
+            dodge = (0.73, 0.60, 1, 1)
+            if dest == current:
+                geo.disc((*current, z + 0.004), 0.16, dodge, segments=6)
+            else:
+                geo.line(current, dest, z, 0.09, dodge)
             current = dest
         elif order.action not in (Action.WAIT, Action.MOVE):
             ink = {Action.MELEE: RED, Action.PARRY: CYAN, Action.SHOOT: AMBER}[order.action]
@@ -127,7 +119,7 @@ def _geometry(
             geo.tile(x, y, z + 0.014, color)
         if battle.phase == Phase.PLAN:
             for unit in battle.allies():
-                _draw_plan(geo, unit, unit == active)
+                _draw_plan(geo, battle, unit, unit == active)
 
     for unit in battle.units.values():
         if unit.cell[2] != z or (unit.team != 0 and not seen(unit, mask)):
@@ -235,7 +227,7 @@ def run_tactics(grid: WorldGrid, ctx) -> None:
                     if point is None or not grid.in_bounds(point):
                         continue
                     if event.button == 3:
-                        x, y, _ = _anchor(active)
+                        x, y, _ = battle.planned_anchor(active)
                         if point[:2] != (x, y):
                             _edit_last(battle, active, facing=direction(point[0] - x, point[1] - y))
                             notice = "Facing set for last waypoint / action."
