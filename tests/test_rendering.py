@@ -1,10 +1,12 @@
 import moderngl
 import numpy as np
+import pygame
 import pytest
 
 from wua_chacha.demo import collapse_scenario
 from wua_chacha.rendering.camera import Pilot, View, build_camera, pick_top_down
 from wua_chacha.rendering.mesh import ChunkMeshes
+from wua_chacha.rendering.overlay import Geometry, HUD_HEIGHT, Overlay
 from wua_chacha.rendering.scene import Scene
 from wua_chacha.world.grid import WorldGrid
 from wua_chacha.world.materials import Material
@@ -108,3 +110,30 @@ def test_egl_scene_draws_all_views_and_removes_destroyed_mesh():
         scene.release()
         fbo.release()
         ctx.release()
+
+
+def test_egl_overlay_draws_geometry_and_controls_to_framebuffer():
+    try:
+        ctx = moderngl.create_standalone_context(require=330, backend="egl")
+    except (OSError, ValueError, ImportError) as exc:
+        pytest.skip(f"EGL unavailable: {exc}")
+    pygame.font.init()
+    fbo = ctx.simple_framebuffer((384, 384))
+    fbo.use()
+    fbo.clear()
+    overlay = Overlay(ctx, 384)
+    try:
+        camera = build_camera(WorldGrid(4, 4, 2), View.TOP_DOWN, Pilot((1, 1, 1)), 384 / (384 - HUD_HEIGHT), 1)
+        geo = Geometry()
+        geo.tile(1, 1, 1, (1, 0, 0, 1))
+        ctx.viewport = (0, HUD_HEIGHT, 384, 384 - HUD_HEIGHT)
+        overlay.draw(camera, geo)
+        overlay.controls("PLAN", "Timeline", "Notice", (245, 192, 90))
+        pixels = np.frombuffer(fbo.read(), dtype=np.uint8).reshape(384, 384, 3)
+        assert np.any(pixels[HUD_HEIGHT:, :, 0] == 255)
+        assert np.any(pixels[:HUD_HEIGHT, :, 0] == 245)
+    finally:
+        overlay.release()
+        fbo.release()
+        ctx.release()
+        pygame.font.quit()

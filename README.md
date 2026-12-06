@@ -1,8 +1,7 @@
 # Wua-Cha-cha
 
-A tactical roguelike prototype. Steps 1–3 deliver a destructible voxel world,
-seeded procedural generation, and four live camera views. This is a runnable
-world sandbox, not yet a playable tactical game.
+A tactical roguelike prototype with destructible voxel terrain, four live
+cameras, and a playable single-storey WEGO skirmish.
 
 ## Run
 
@@ -24,13 +23,34 @@ prints the resulting debris count and cleared floor. For all options, run
 `python -m wua_chacha --help`.
 
 The ModernGL renderer requires a desktop display and OpenGL 3.3 or newer.
-Use **1** for tactical top-down, **2** for isometric, **3** for over-the-shoulder,
-and **4** for first-person. **W/A/S/D** step and strafe; **Q/E** turn 90°.
-**Page Up/Down** selects a storey for the cutaway and respawns the placeholder
-units there. Left-click in top-down to deal 50 damage to the visible voxel.
-**Esc** closes the window. Switching cameras preserves the units' positions
-and the world, including damage. To see a collapse, use `--render --collapse-demo`
-and click the exposed support three times in top-down view.
+`--render` starts in planning mode with a squad and a 2×2 hostile. Switch
+between top-down, isometric, over-the-shoulder, and first-person with **1–4**.
+The last two cameras follow the selected unit; switches preserve world state.
+
+| Control | Action |
+| --- | --- |
+| **Tab** / click an ally | Select a unit |
+| **Left-click** an empty tile in top-down or iso | Append a waypoint and its path |
+| **Right-click** toward a tile / **Q, E** | Set the last waypoint or action's facing; with an empty plan, add a turn order |
+| **C** | Toggle ready/crouch on the current draft order |
+| **M / P / R** | Queue melee / parry / ranged shot along the planned facing |
+| **I / J / K / L** | Queue a north / west / south / east dodge without changing facing |
+| **.** / **X** | Queue a wait / clear this unit's timeline |
+| **Space** | Commit both sides' plans; during execution, pause/resume |
+| **Esc** | Quit |
+
+The HUD shows 18 slots (180 ms each) and the next execution tick. Each move
+step uses one slot; melee reserves seven (two wind-up, two active, three
+recovery). Queue parries and dodges immediately before an expected hit:
+their windows last two ticks, and dodge costs three stamina. Cyan floor tiles
+show team visibility (bright focus, dim periphery); enemies outside it are
+hidden. Gold lines show the selected route, colored markers indicate actions,
+and red squares show each visible hostile's actual footprint.
+
+For the original free-movement voxel browser, use `--render --sandbox`.
+**WASD** steps, **Q/E** turns, **Page Up/Down** selects a storey, and a
+top-down left-click deals 50 voxel damage. `--render --collapse-demo` also
+opens sandbox mode; click the exposed support three times to see it collapse.
 
 For a separate pygame slice inspector, run `python -m wua_chacha --viewer`. Use **Up/Down**
 to change voxel slices, left-click a voxel to deal 50 damage, and press **Esc**
@@ -49,9 +69,12 @@ no OpenGL context or Cairo runtime is needed for the headless demos themselves.
 ├── requirements.txt
 ├── tests/
 │   ├── test_cli.py
+│   ├── test_animation.py
 │   ├── test_generation.py
+│   ├── test_gl_context.py
 │   ├── test_grid.py
 │   ├── test_rendering.py
+│   ├── test_tactics.py
 │   └── test_viewer.py
 └── wua_chacha/
     ├── __init__.py
@@ -68,17 +91,33 @@ no OpenGL context or Cairo runtime is needed for the headless demos themselves.
     │   ├── app.py           # SDL window and keyboard/mouse input
     │   ├── billboard.py     # Camera-facing procedural sprites
     │   ├── camera.py        # View/projection transforms and voxel picking
+    │   ├── context.py       # GLX and EGL window context attachment
     │   ├── mesh.py          # Exposed faces and dirty-chunk tracking
+    │   ├── overlay.py       # Tactical world geometry and HUD
     │   ├── scene.py         # GPU buffers and drawing
+    │   ├── tactical.py      # Interactive WEGO session
     │   └── shaders/
     │       ├── billboard.frag
     │       ├── billboard.vert
+    │       ├── flat.frag
+    │       ├── flat.vert
+    │       ├── hud.frag
+    │       ├── hud.vert
     │       ├── voxel.frag
     │       └── voxel.vert
     ├── tactics/
-    │   └── __init__.py      # Step 4: vision, pathfinding, WEGO and combat
+    │   ├── __init__.py
+    │   ├── combat.py
+    │   ├── navigation.py
+    │   ├── scenario.py
+    │   ├── units.py
+    │   ├── vision.py
+    │   └── wego.py
     └── animation/
-        └── __init__.py      # Step 4: JSON skeletons and Pymunk ragdolls
+        ├── __init__.py
+        ├── ragdoll.py
+        ├── skeleton.json
+        └── skeleton.py
 ```
 
 ## World model
@@ -107,3 +146,11 @@ no OpenGL context or Cairo runtime is needed for the headless demos themselves.
   pathfinding, and destructible door voxels at corridor thresholds. Storeys
   use floor slabs at even z and room voxels at odd z. Door opening, stairs,
   and unit traversal between storeys are not implemented yet.
+
+The skirmish uses a conservative occupancy rule: conflicting destinations
+fail for all participants, and units cannot swap through occupied cells on
+the same tick. Damage is committed after all attacks on that tick, so mutual
+knockouts are possible. Ragdolls and voxel fragments are simulated on the
+ground plane and collide with wall voxels; gravity between storeys is not
+simulated. Enemy AI picks visible targets and plans a route and attacks at
+commit time, without replanning mid-turn.

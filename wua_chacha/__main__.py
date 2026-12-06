@@ -16,7 +16,10 @@ def main() -> None:
     window = parser.add_mutually_exclusive_group()
     window.add_argument("--viewer", action="store_true", help="open the pygame slice inspector")
     window.add_argument("--render", action="store_true", help="open the four-camera ModernGL renderer")
+    parser.add_argument("--sandbox", action="store_true", help="with --render, use the original free-camera sandbox")
     args = parser.parse_args()
+    if args.sandbox and not args.render:
+        parser.error("--sandbox requires --render")
 
     if args.collapse_demo:
         if not (args.viewer or args.render):
@@ -32,7 +35,7 @@ def main() -> None:
     if args.render:
         from .rendering.app import run_renderer
 
-        run_renderer(grid)
+        run_renderer(grid, tactical=not (args.sandbox or args.collapse_demo))
     elif args.viewer:
         from .viewer import run_viewer
 

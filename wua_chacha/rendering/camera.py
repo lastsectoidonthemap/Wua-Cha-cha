@@ -89,7 +89,10 @@ def _shoulder_eye(grid: WorldGrid, head: Vector, desired: Vector) -> Vector:
     return eye
 
 
-def build_camera(grid: WorldGrid, mode: View, pilot: Pilot, aspect: float, cutaway: int) -> Camera:
+def build_camera(
+    grid: WorldGrid, mode: View, pilot: Pilot, aspect: float, cutaway: int,
+    *, focus: tuple[float, float, float] | None = None,
+) -> Camera:
     width, depth, _ = grid.size
     extent = float(max(grid.size))
     far = extent * 8 + 10
@@ -97,13 +100,18 @@ def build_camera(grid: WorldGrid, mode: View, pilot: Pilot, aspect: float, cutaw
     reference_up = z_up
     if mode in (View.TOP_DOWN, View.ISOMETRIC):
         target = np.array((width / 2, depth / 2, (cutaway + 1) / 2))
+        x_range, y_range = (0, width), (0, depth)
+        if focus is not None:
+            x, y, radius = focus
+            target = np.array((x, y, (cutaway + 1) / 2))
+            x_range, y_range = (x - radius, x + radius), (y - radius, y + radius)
         if mode == View.TOP_DOWN:
             eye = target + z_up * extent * 2
             reference_up = np.array((0.0, -1.0, 0.0))
         else:
             eye = target + np.array((1.0, -1.0, 1.15)) * extent * 1.6
         view, right, up = _look_at(eye, target, reference_up)
-        corners = np.array([(x, y, z) for x in (0, width) for y in (0, depth) for z in (0, cutaway + 1)])
+        corners = np.array([(x, y, z) for x in x_range for y in y_range for z in (0, cutaway + 1)])
         span_x = np.max(np.abs((corners - target) @ right))
         span_y = np.max(np.abs((corners - target) @ up))
         half_height = max(span_y, span_x / aspect) * 1.10
@@ -144,3 +152,24 @@ def pick_top_down(
         if grid.in_bounds(cell) and grid.material_at(cell) != Material.AIR:
             return cell
     return None
+
+
+def pick_floor(
+    camera: Camera, pixel: tuple[int, int], viewport: tuple[int, int], z: int,
+) -> Coord | None:
+    """Intersect a window pixel ray with the walking plane."""
+    x, y = pixel
+    width, height = viewport
+    if not (0 <= x < width and 0 <= y < height):
+        return None
+    ndc = 2 * (x + 0.5) / width - 1, 1 - 2 * (y + 0.5) / height
+    near, far = [np.linalg.solve(camera.transform, (*ndc, d, 1)) for d in (-1, 1)]
+    origin, target = near[:3] / near[3], far[:3] / far[3]
+    ray = target - origin
+    if abs(ray[2]) < 1e-8:
+        return None
+    travel = (z - origin[2]) / ray[2]
+    if travel < 0:
+        return None
+    col, row = map(int, np.floor((origin + ray * travel)[:2]))
+    return col, row, z

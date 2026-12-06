@@ -108,7 +108,7 @@ def _loop(grid: WorldGrid, ctx: moderngl.Context) -> None:
         scene.release()
 
 
-def run_renderer(grid: WorldGrid) -> None:
+def run_renderer(grid: WorldGrid, *, tactical: bool = True) -> None:
     pygame.init()
     try:
         pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
@@ -121,7 +121,12 @@ def run_renderer(grid: WorldGrid) -> None:
         ctx = create_window_context(pygame.display.get_driver())
         try:
             pygame.key.set_repeat(220, 100)
-            _loop(grid, ctx)
+            if tactical:
+                from .tactical import run_tactics
+
+                run_tactics(grid, ctx)
+            else:
+                _loop(grid, ctx)
         finally:
             ctx.release()
     finally:
