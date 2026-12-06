@@ -1,1 +1,1 @@
-"""Step 4 placeholder: JSON skeletal animation and Pymunk ragdolls."""
+"""JSON skeletal poses and ground-plane Pymunk ragdolls."""
